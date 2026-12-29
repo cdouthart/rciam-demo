@@ -1,0 +1,11 @@
+# Binaries
+/server
+/mcp-auth-workbench
+/bin/
+
+# Local env overrides
+.env
+
+# OS / editor
+.DS_Store
+*.swp

@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Glass-Box MCP Auth Workbench</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">GB</div>
+      <div>
+        <div class="title-row">
+          <h1>Glass-Box MCP Auth Workbench</h1>
+          <span id="idpBadge" class="badge badge-info">LOADING…</span>
+        </div>
+        <div class="subtitle" id="issuerSubtitle">Connecting to orchestrator…</div>
+      </div>
+    </div>
+
+    <div class="mode-control">
+      <div class="mode-label">MCP Validation Mode</div>
+      <div class="segmented" role="group" aria-label="MCP Validation Mode">
+        <button id="modeJWKS" class="seg-btn active" data-mode="jwks">Stateless JWKS</button>
+        <button id="modeIntrospect" class="seg-btn" data-mode="introspect">RFC 7662 Introspection</button>
+      </div>
+      <div id="modeHint" class="mode-hint">Local signature check — revoked tokens work until exp</div>
+    </div>
+
+    <div class="top-actions">
+      <a class="btn btn-ghost btn-sm" href="/.well-known/oauth-protected-resource" target="_blank" rel="noreferrer">RFC 9728 Metadata</a>
+      <button id="resetBtn" class="btn btn-ghost btn-sm">Reset Demo</button>
+    </div>
+  </header>
+
+  <main class="grid">
+    <!-- LEFT COLUMN: LIVE TOKEN & SESSION LINEAGE TREE -->
+    <section class="panel">
+      <div class="panel-header">
+        <h2>Token &amp; Session Lineage</h2>
+        <span id="nodeCount" class="count-pill">0</span>
+      </div>
+      <p class="panel-desc">
+        Human sessions sit at the top; delegated AI agent (OBO) tokens hang underneath. Autonomous NHI jobs form a separate root.
+      </p>
+      <div id="lineageTree" class="lineage-tree">
+        <div class="empty-state">
+          No active tokens yet. Click <strong>1. Login User</strong> in the Scenario Runner to begin.
+        </div>
+      </div>
+    </section>
+
+    <!-- CENTER COLUMN: INTERACTIVE SCENARIO RUNNER -->
+    <section class="panel panel-center">
+      <div class="panel-header">
+        <h2>Interactive Scenario Runner</h2>
+        <span class="badge badge-subtle">OAuth 2.1 + MCP</span>
+      </div>
+
+      <div id="calloutBox" class="callout callout-info">
+        <div class="callout-title" id="calloutTitle">Ready to explore MCP OAuth 2.1</div>
+        <div class="callout-msg" id="calloutMsg">Start with Step 1 to sign in as a human user with broad scopes.</div>
+      </div>
+
+      <div class="steps">
+        <div class="step-card">
+          <div class="step-head">
+            <span class="step-num">1</span>
+            <div>
+              <h3>Login User (Broad Scopes)</h3>
+              <p>Auth Code + PKCE S256 + RFC 8707 <code>resource</code>. Gives the user session <code>mcp:read mcp:write mcp:admin</code>.</p>
+            </div>
+          </div>
+          <button id="btnStep1" class="btn btn-primary btn-full">1. Login User (Broad Scopes)</button>
+        </div>
+
+        <div class="step-card">
+          <div class="step-head">
+            <span class="step-num">2</span>
+            <div>
+              <h3>Mint OBO Token (Downscoped to mcp:read)</h3>
+              <p>RFC 8693 Token Exchange shrinks scope &amp; TTL and adds an <code>act</code> claim proving the agent acts on the user's behalf.</p>
+            </div>
+          </div>
+          <button id="btnStep2" class="btn btn-secondary btn-full">2. Mint OBO Token (Downscoped to mcp:read)</button>
+        </div>
+
+        <div class="step-card">
+          <div class="step-head">
+            <span class="step-num">3</span>
+            <div>
+              <h3>Call MCP: <code>read_docs</code> (Allowed)</h3>
+              <p>Sends the downscoped OBO token to <code>/mcp</code>. Since it carries <code>mcp:read</code>, the tool returns <strong>200 OK</strong>.</p>
+            </div>
+          </div>
+          <button id="btnStep3" class="btn btn-success btn-full">3. Call MCP: read_docs (Allowed)</button>
+        </div>
+
+        <div class="step-card">
+          <div class="step-head">
+            <span class="step-num">4</span>
+            <div>
+              <h3>Call MCP: <code>delete_docs</code> with OBO (Blocked: 403)</h3>
+              <p>Proves least privilege: the OBO token lacks <code>mcp:admin</code>, so the MCP server returns <strong>403 insufficient_scope</strong>.</p>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button id="btnStep4" class="btn btn-warning btn-full">4. Call MCP: delete_docs with OBO (403)</button>
+            <button id="btnStep4User" class="btn btn-ghost btn-sm nowrap" title="Contrast with calling delete_docs using the raw broad user token">Try w/ User Token</button>
+          </div>
+        </div>
+
+        <div class="step-card">
+          <div class="step-head">
+            <span class="step-num">5</span>
+            <div>
+              <h3>Run NHI Background Job: <code>reindex_corpus</code></h3>
+              <p>Autonomous <code>client_credentials</code> grant (<code>svc-indexer-bot</code>, <code>mcp:index</code>). Completely independent of human sessions.</p>
+            </div>
+          </div>
+          <button id="btnStep5" class="btn btn-accent btn-full">5. Run NHI Background Job: reindex_corpus (Allowed)</button>
+        </div>
+
+        <div class="step-card">
+          <div class="step-head">
+            <span class="step-num">6</span>
+            <div>
+              <h3>Revoke User Session &amp; Retry OBO Call</h3>
+              <p>Calls RFC 7009 <code>/revoke</code> on the root User Session, then retries <code>read_docs</code> with the OBO token. Toggle the switch above to compare JWKS vs Introspection!</p>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button id="btnStep6" class="btn btn-danger btn-full">6. Revoke User Session &amp; Retry OBO Call</button>
+            <button id="btnRetryOBO" class="btn btn-ghost btn-sm nowrap">Retry OBO</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT COLUMN: SIDE-BY-SIDE TOKEN DIFF & WIRE INSPECTOR -->
+    <section class="panel panel-right">
+      <div class="panel-header">
+        <h2>Side-by-Side Token Diff</h2>
+        <span class="badge badge-subtle">JWT Claims</span>
+      </div>
+      <p class="panel-desc">
+        Highlighted rows (<code>aud</code>, <code>scope</code>, <code>sub</code>, <code>act</code>, <code>exp</code>) show how the IdP narrowed authority during OBO exchange.
+      </p>
+      <div id="tokenDiff" class="token-diff">
+        <div class="empty-state">Mint a User Token and an OBO Token to see the side-by-side claim diff.</div>
+      </div>
+
+      <div class="panel-header" style="margin-top:16px;">
+        <h2>HTTP Wire Inspector</h2>
+        <span id="traceCount" class="count-pill">0</span>
+      </div>
+      <div id="wireLog" class="wire-log">
+        <div class="empty-state">Every <code>/authorize</code>, <code>/token</code>, <code>/introspect</code>, <code>/revoke</code>, and <code>/mcp</code> request appears here live.</div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
